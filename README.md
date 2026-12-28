@@ -4,7 +4,7 @@ Use StarkRemote-Setup-x64.exe on a clean Windows 10 or 11 x64 computer with .NET
 
 Choose EN, DE or RU. Setup follows the Windows display language by default and initializes the RustDesk language for the account running setup if no local preferences exist. Existing preferences are preserved.
 
-**Deutsch** — DE wählen und auf „Prüfen und installieren“ klicken. Die Installation benötigt IPv6, Zugriff auf GitHub und Administratorrechte. Vorhandene Installationen bleiben unverändert.
+**Deutsch** — DE wählen und auf „Prüfen und installieren“ klicken. Für die Installation sind eine Internetverbindung (IPv6 und GitHub) und Administratorrechte erforderlich. Vorhandene Installationen bleiben unverändert.
 
 **Русский** — Выберите RU и нажмите «Проверить и установить». Нужны IPv6, доступ к GitHub и права администратора. Существующие установки не изменяются.
 
