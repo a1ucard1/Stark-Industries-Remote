@@ -14,7 +14,7 @@ using Microsoft.Win32;
 [assembly:AssemblyCompany("Stark Industries")]
 [assembly:AssemblyTitle("Stark Remote Setup")]
 [assembly:AssemblyProduct("Stark Remote")]
-[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.1.1.0")]
 partial class Setup:Form {
  const string Host="stark-indu.dynv6.net", Key="GBC2koNarZiO5SJkNxVkoGfaOokicqEWF+9CSHFcYWw=";
  const string Hash="CE62A2B8A9071C295EB7A8661854005CAECA502A27D99FEE377EBC5E775EFA8B";

@@ -1,6 +1,6 @@
-﻿# Stark Remote 2.1 for Windows x64
+﻿# Stark Remote 2.1.1 for Windows x64
 
-Stark Industries · [Download version 2.1](https://github.com/a1ucard1/StarkRemote/releases/tag/v2.1.0) · [English](Preview.png) · [Deutsch](Preview-de.png) · [Русский](Preview-ru.png)
+Stark Industries · [Download version 2.1.1](https://github.com/a1ucard1/StarkRemote/releases/tag/v2.1.1) · [English](Preview.png) · [Deutsch](Preview-de.png) · [Русский](Preview-ru.png)
 
 ![Stark Remote setup](Preview-de.png)
 
@@ -16,7 +16,7 @@ Use StarkRemote-Setup-x64.exe on a clean Windows 10 or 11 x64 computer with .NET
 
 Choose EN, DE or RU. Setup follows the Windows display language by default and initializes the RustDesk language for the account running setup if no local preferences exist. Existing preferences are preserved.
 
-**Deutsch** — Mit „Verbindung testen“ können Sie beide WSS-Verbindungen ohne Installation prüfen. Zum Installieren „Prüfen und installieren“ wählen. Für die Installation sind eine Internetverbindung (IPv6 und GitHub) und Administratorrechte erforderlich. Vorhandene Installationen bleiben unverändert.
+**Deutsch** — Mit „Verbindung testen“ können Sie beide WSS-Verbindungen ohne Installation prüfen. Zum Installieren „Prüfen und installieren“ wählen. Für die Installation sind eine Internetverbindung (IPv6 und GitHub) und Administratorrechte erforderlich. Wenn RustDesk bereits installiert ist oder läuft, stoppt die Installation zum Schutz aktiver Verbindungen. Der separate Verbindungstest bleibt verfügbar.
 
 **Русский** — Нажмите «Проверить связь» для проверки без установки. Для установки нажмите «Проверить и установить». Нужны интернет (IPv6 и GitHub) и права администратора. Существующие установки не изменяются.
 

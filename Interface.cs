@@ -50,7 +50,7 @@ partial class Setup : Form {
         test.Click += TestConnection;
 
         version = LabelAt(361,39,176,25,15,Quiet,true);
-        version.Text = "Windows x64   ·   v2.1";
+        version.Text = "Windows x64 · v2.1.1";
         theme = ButtonAt("theme",Kind.Theme,546,30,112,40,14);
         theme.Click += (s,e) => { dark = !dark; Render(); };
         for(int i=0;i<languages.Length;i++) {
@@ -140,7 +140,7 @@ partial class Setup : Form {
             "Установите RustDesk для удалённого доступа к этому компьютеру без постоянного пароля.");
         notice.ForeColor=Body;
         notice.Text=T("You need internet (IPv6 and GitHub), administrator rights and a PC without RustDesk.",
-            "Sie benötigen Internet (IPv6 und GitHub), Administratorrechte und einen PC ohne RustDesk.",
+            "Es wird auf IPV6 & GitHub zugegriffen.",
             "Нужны интернет (IPv6 и GitHub), права администратора и компьютер без RustDesk.");
         if(HasError && !testing) {
             ShowFailure();
@@ -172,12 +172,12 @@ partial class Setup : Form {
         notice.ForeColor=Alert;
         title.Text=T("Setup stopped","Installation gestoppt","Установка остановлена");
         if(failure is ExistingClientException) {
-            title.Text=T("Already installed","Bereits installiert","Уже установлено");
+            title.Text=T("Already installed","RustDesk erkannt","Уже установлено");
             description.Text=T("RustDesk or Stark Remote is already on this computer.",
-                "RustDesk oder Stark Remote ist auf diesem PC bereits vorhanden.",
+                "Die Installation wurde gestoppt, damit bestehende Verbindungen nicht unterbrochen werden.",
                 "На этом компьютере уже есть RustDesk или Stark Remote.");
             notice.Text=T("Setup left your existing installation untouched.",
-                "Ihre bestehende Installation bleibt unverändert.","Текущая установка не изменена.");
+                "RustDesk oder Stark Remote wurde erkannt. Es wurde nichts geändert.","Текущая установка не изменена.");
         } else if(stage==0) {
             title.Text=T("Connection failed","Verbindung fehlgeschlagen","Ошибка подключения");
             description.Text=T("The server did not accept both secure WebSocket connections. Nothing was installed.",

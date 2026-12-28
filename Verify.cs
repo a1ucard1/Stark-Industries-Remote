@@ -93,6 +93,7 @@ class Verify {
                 click("lang"+i);
                 string code=new[]{"en","de","ru"}[i];
                 if(!t.GetMethod("LanguageConfig",Static).Invoke(null,null).ToString().Contains("'"+code+"'"))throw new Exception("Language error");
+                if(code=="de" && ((Label)t.GetField("notice",Instance).GetValue(form)).Text!="Es wird auf IPV6 & GitHub zugegriffen.")throw new Exception("German notice mismatch");
                 CheckLayout(form,i==0?"Preview":"Preview-"+code,scale,scale==1);
                 click("theme");
                 CheckLayout(form,"Light-"+code,scale,scale==1);
