@@ -8,13 +8,16 @@ partial class Setup
         var saved = g.Save();
         g.SetClip(new Rectangle(0, 0, 298, 588), CombineMode.Intersect);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var sky = new LinearGradientBrush(new Point(0,-1), new Point(0,589), C("0F2A43"), C("071629")))
-            g.FillRectangle(sky, 0, 0, 298, 588);
-
-        Glow(g, 150, 236, 240, 172, "067A9B", 115);
-        Glow(g, 73, 226, 130, 100, "24BBB7", 45);
+        // A single frosted backdrop carries the wordmark and the server.
+        using (var sky = new LinearGradientBrush(new Point(0,-1),new Point(0,399),Color.White,C("ABCDE3"))) {
+            sky.InterpolationColors = new ColorBlend {
+                Positions = new[]{0f,.19f,.54f,1f},
+                Colors = new[]{Color.White,C("FAFDFF"),C("DBEFFA"),C("95C4DF")}
+            };
+            g.FillRectangle(sky,0,0,298,398);
+        }
         var field = g.Save();
-        g.TranslateTransform(149, 238);
+        g.TranslateTransform(149, 239);
         using (var fine = new Pen(Color.FromArgb(21, C("8ADEFF")), .7f))
         {
             for (int i = -6; i <= 6; i++)
@@ -25,7 +28,7 @@ partial class Setup
                 float x = length * .82f;
                 using (var shade = new LinearGradientBrush(new PointF(-x-1,0), new PointF(x+1,0), Color.Transparent, Color.Transparent))
                 {
-                    Color line = Color.FromArgb(29 - System.Math.Abs(i)*4, C("76CCFD"));
+                    Color line = Color.FromArgb(46 - System.Math.Abs(i)*7, C("459BCC"));
                     shade.InterpolationColors = new ColorBlend {
                         Positions = new[]{0f, .5f, 1f},
                         Colors = new[]{Color.FromArgb(0,line), line, Color.FromArgb(0,line)}
@@ -41,14 +44,21 @@ partial class Setup
         // Traces wind behind the rack with a brighter pulse at each junction.
         Trace(g, 0, 165, 42, 186, 42, 221, 80, 240);
         Trace(g, 0, 250, 34, 267, 34, 302, 81, 326, 115, 309);
-        Trace(g, 298, 127, 238, 157, 238, 202, 200, 221);
+        Trace(g, 298, 125, 258, 145, 258, 192, 230, 206);
         Trace(g, 298, 269, 264, 286, 264, 315, 203, 345, 170, 328);
-        Trace(g, 62, 348, 109, 371, 139, 356, 139, 309);
+        Trace(g, 0, 340, 70, 375, 131, 344, 131, 309);
         Junction(g, 42, 186); Junction(g, 34, 302);
-        Junction(g, 238, 157); Junction(g, 264, 286); Junction(g, 109, 371);
-        Glow(g, 148, 322, 128, 62, "020918", 204);
+        Junction(g, 258, 145); Junction(g, 264, 286); Junction(g, 70, 375);
+        Glow(g, 150, 308, 148, 73, "124875", 148);
+        Glow(g, 149, 323, 100, 38, "092D51", 119);
 
-        for (int n = 2; n >= 0; n--) Rack(g, 149, 184 + 44*n, n==0);
+        for (int n = 2; n >= 0; n--) Rack(g, 149, 178 + 44*n, n==0);
+
+        // Echo the tapered rule above the lettering in the Stark wordmark.
+        using (var ribbon = new LinearGradientBrush(new Point(-1,0),new Point(300,0),C("0878B5"),C("20BBF5")))
+            g.FillPolygon(ribbon,new[]{new Point(0,394),new Point(298,351),new Point(298,400),new Point(0,400)});
+        using (var lower = new SolidBrush(PanelColor))
+            g.FillPolygon(lower,new[]{new Point(0,395),new Point(298,362),new Point(298,588),new Point(0,588)});
         g.Restore(saved);
     }
 
@@ -72,15 +82,16 @@ partial class Setup
     {
         var points = new Point[xy.Length/2];
         for (int i=0; i<points.Length; i++) points[i] = new Point(xy[2*i], xy[2*i+1]);
-        using (var p = new Pen(Color.FromArgb(143,C("33C5DB")),1.15f)) g.DrawLines(p,points);
+        using (var p = new Pen(Color.FromArgb(160,C("3C98C7")),1.15f)) g.DrawLines(p,points);
     }
 
     static void Junction(Graphics g, int x, int y)
     {
-        Glow(g,x,y,18,18,"1CF4ED",128);
-        using (var p=new Pen(Color.FromArgb(160,C("3DE1E1")),1))
-            g.DrawEllipse(p,x-6,y-6,12,12);
-        g.FillEllipse(Brushes.Aquamarine,x-2.5f,y-2.5f,5,5);
+        using (var p=new Pen(C("60ACD3"),1.1f)) {
+            g.FillEllipse(Brushes.AliceBlue,x-5,y-5,10,10);
+            g.DrawEllipse(p,x-5,y-5,10,10);
+        }
+        using (var pin=new SolidBrush(C("099ACF"))) g.FillEllipse(pin,x-2.6f,y-2.6f,5.2f,5.2f);
     }
 
     // Rounded diamond plate in two-point projection.
@@ -117,34 +128,28 @@ partial class Setup
             wall.AddLine(97,25,97,0);wall.CloseFigure();
             metal.InterpolationColors = new ColorBlend {
                 Positions = new[]{0f,.05f,.1f,.42f,.5f,.56f,.91f,.96f,1f},
-                Colors = new[]{C("0B304F"),C("286B88"),C("174669"),C("123358"),C("185673"),C("0A203C"),C("081731"),C("103453"),C("0A2341")}
+                Colors = new[]{C("324962"),C("657D97"),C("40576F"),C("293F57"),C("3F5871"),C("13273D"),C("0C2036"),C("1A354E"),C("152C43")}
             };
             g.FillPath(metal,wall);
-            using (var pen=new Pen(C("367B9D"),1f)) g.DrawPath(pen,wall);
-            using (var surface=new LinearGradientBrush(new Point(-25,-56),new Point(24,56),C("307B9D"),C("113353")))
-            using (var edge=new Pen(C("6DC7ED"),1.1f))
+            using (var pen=new Pen(C("1E4666"),1f)) g.DrawPath(pen,wall);
+            using (var surface=new LinearGradientBrush(new Point(-25,-56),new Point(24,56),top ? Color.White : C("BBDEFA"),top ? C("B8D7E9") : C("6595BB")))
+            using (var edge=new Pen(C("F8FDFF"),1.15f))
             {
-                if(!top) {
-                    var spacer=g.Save();
-                    g.TranslateTransform(0,-7);g.ScaleTransform(.88f,.95f);
-                    using(var beam=new Pen(C("53F8DC"),2.8f))g.DrawPath(beam,plate);
-                    g.Restore(spacer);
-                }
                 g.FillPath(surface,plate);
                 g.DrawPath(edge,plate);
             }
             if(top) Emblem(g);
         }
         using(var rail=new Pen(C("061B34"),8f))
-        using(var signal=new Pen(C("4AF6DB"),2.5f))
-        using(var grille=new Pen(C("061D39"),2f))
+        using(var signal=new Pen(C("48D4FF"),2.7f))
+        using(var grille=new Pen(C("0C2239"),2.2f))
         {
             rail.StartCap=rail.EndCap=signal.StartCap=signal.EndCap=LineCap.Round;
             g.DrawLine(rail,18,56,81,24.5f);
             g.DrawLine(signal,21,54.5f,60,35);
             for (int n=0;n<3;n++) {
                 float dx=67+5*n;
-                g.FillEllipse(Brushes.CadetBlue,dx-1.25f,64-dx/2,2.5f,2.5f);
+                g.FillEllipse(Brushes.SteelBlue,dx-1.25f,64-dx/2,2.5f,2.5f);
             }
             for(int n=0;n<7;n++) {
                 float dx=-45+4*n;
@@ -152,8 +157,8 @@ partial class Setup
             }
             for(int n=0;n<3;n++) {
                 float dx=-80+n*9, dy=65+dx/2;
-                Glow(g,dx,dy,8,7,"48FFE6",140);
-                g.FillEllipse(n==0?Brushes.Aquamarine:Brushes.LightSkyBlue,dx-2,dy-2,4,4);
+                Glow(g,dx,dy,8,7,"44DBFF",180);
+                g.FillEllipse(n==0?Brushes.White:Brushes.DeepSkyBlue,dx-2,dy-2,4,4);
             }
         }
         g.Restore(saved);
@@ -161,17 +166,13 @@ partial class Setup
 
     static void Emblem(Graphics g)
     {
-        using(var trim=Plate(92))
-        using(var rim=new Pen(Color.FromArgb(130,C("92DEF1")),.8f))g.DrawPath(rim,trim);
-        Glow(g,0,0,68,31,"05EFD6",146);
+        using(var trim=Plate(93))
+        using(var rim=new Pen(Color.FromArgb(153,C("7CABCB")),.85f))g.DrawPath(rim,trim);
         var state=g.Save();
-        g.ScaleTransform(.42f,.24f);g.TranslateTransform(-128,-128);
-        var s=new[]{new Point(209,51),new Point(178,88),new Point(112,88),new Point(94,109),new Point(171,109),new Point(199,137),new Point(142,205),new Point(45,205),new Point(76,168),new Point(125,168),new Point(144,146),new Point(68,146),new Point(41,118),new Point(97,51)};
-        using(var ink=new LinearGradientBrush(new Point(35,45),new Point(202,214),C("ABFFF0"),C("30DEEF")))
-        using(var baseInk=new SolidBrush(C("048C9F"))){
-            g.TranslateTransform(0,10);g.FillPolygon(baseInk,s);
-            g.TranslateTransform(0,-10);g.FillPolygon(ink,s);
-        }
+        g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+        using(var data=Resource("Stark.png"))
+        using(var logo=Image.FromStream(data))
+            g.DrawImage(logo,new Rectangle(-39,-20,78,40),0,6,127,127,GraphicsUnit.Pixel);
         g.Restore(state);
     }
 }

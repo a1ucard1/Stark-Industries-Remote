@@ -5,11 +5,43 @@ using System.Windows.Forms;
 using System.Drawing;
 using System.Threading.Tasks;
 class Verify {
+ static void CheckBranding(Assembly a){
+    foreach(var name in new[]{"Stark.png","Stark.ico","RussoOne-Regular.ttf","PT_Sans-Web-Regular.ttf","RussoOne-OFL.txt","PTSans-OFL.txt"}){
+        using(var stream=a.GetManifestResourceStream(name))
+        using(var source=File.OpenRead(name))
+        using(var hash=System.Security.Cryptography.SHA256.Create()){
+            if(stream==null || !System.Linq.Enumerable.SequenceEqual(hash.ComputeHash(stream),hash.ComputeHash(source)))
+                throw new Exception("Embedded artwork mismatch: "+name);
+        }
+    }
+    foreach(int size in new[]{16,24,32,48,64,128}){
+        using(var stream=a.GetManifestResourceStream("Stark.ico"))
+        using(var icon=new Icon(stream,size,size))
+        using(var pixels=icon.ToBitmap()){
+            if(pixels.Size!=new Size(size,size) || pixels.GetPixel(0,0).A>32)
+                throw new Exception("Wrong icon size or transparency at "+size);
+        }
+    }
+    // The 256px directory entry has a zero width byte. Legacy Icon can pick 128px instead.
+    using(var reader=new BinaryReader(a.GetManifestResourceStream("Stark.ico"))){
+        reader.BaseStream.Position=4;
+        int count=reader.ReadUInt16();
+        reader.BaseStream.Position=6+16*(count-1)+12;
+        int offset=reader.ReadInt32();
+        reader.BaseStream.Position=offset;
+        using(var frame=new MemoryStream(reader.ReadBytes((int)reader.BaseStream.Length-offset)))
+        using(var pixels=new Bitmap(frame)){
+            if(count!=7 || pixels.Size!=new Size(256,256) || pixels.GetPixel(0,0).A>32)
+                throw new Exception("Invalid large icon");
+        }
+    }
+    Console.WriteLine("Verified original logo, seven transparent Windows icon sizes, two fonts and licenses");
+ }
  [STAThread] static void Main(string[] args){
- var a=Assembly.LoadFile(Path.GetFullPath("dist/StarkRemote-Setup-x64.exe"));
+ var a=Assembly.LoadFile(Path.GetFullPath("dist/StarkRemote-Setup.exe"));
  var t=a.GetType("Setup");var flags=BindingFlags.NonPublic|BindingFlags.Static;
  using(var s=a.GetManifestResourceStream("client.msi")){t.GetMethod("Verify",flags).Invoke(null,new object[]{s});Console.WriteLine("MSI verified: "+s.Length);}
- using(var i=new Icon(a.GetManifestResourceStream("Stark.ico"),48,48)){Console.WriteLine("Icon "+i.Size);}
+ CheckBranding(a);
  var settings=(string[,])t.GetField("Settings",flags).GetValue(null);
  for(int k=0;k<settings.GetLength(0);k++)Console.WriteLine(settings[k,0]+" "+settings[k,1]);
  var mock=new System.Collections.Generic.Dictionary<string,string>();
@@ -25,18 +57,23 @@ class Verify {
  catch(TargetInvocationException ex){if(!ex.InnerException.Message.Contains("confirm key"))throw;Console.WriteLine("Missing key correctly rejected");}
  try{t.GetMethod("Verify",flags).Invoke(null,new object[]{new MemoryStream(new byte[16])});throw new Exception("Accepted damaged package");}
  catch(TargetInvocationException ex){if(!ex.InnerException.Message.Contains("Damaged"))throw;Console.WriteLine("Corruption correctly rejected");}
+ PortableExecutableKinds pe; ImageFileMachine machine;
+ a.ManifestModule.GetPEKind(out pe,out machine);
+ if((pe & PortableExecutableKinds.ILOnly)==0 || (pe & PortableExecutableKinds.Required32Bit)!=0 || machine!=ImageFileMachine.I386)throw new Exception("Expected AnyCPU");
+ ProbeTests.Run(t);
+ CompatibilityTests.Run(t,Array.IndexOf(args,"--online")>=0);
  Application.EnableVisualStyles();
  TestScreens(t);
  if(Array.IndexOf(args,"--online")>=0){
  try{
  ((Task)t.GetMethod("Probe").Invoke(null,null)).GetAwaiter().GetResult();
  Console.WriteLine("Both secure WebSocket handshakes passed");
- var release=t.GetMethod("Latest",flags).Invoke(null,null);
- Console.WriteLine(release.GetType().GetProperty("name").GetValue(release,null));
- string tmp=Path.GetFullPath(Guid.NewGuid().ToString("N")+".msi");
- try{t.GetMethod("Package",flags).Invoke(null,new object[]{release,tmp});
- using(var f=File.OpenRead(tmp))t.GetMethod("CheckPackage",flags).Invoke(null,new object[]{release,tmp,f});}finally{File.Delete(tmp);}
- Console.WriteLine("Live release and signature passed");
+ var diag=Assembly.LoadFile(Path.GetFullPath("dist/StarkRemote-Verbindungstest.exe")).GetType("Setup");
+ var report=Task.Run(()=>(Task<string>)diag.GetMethod("Report",Static).Invoke(null,null));
+ if(!report.Wait(50000))throw new TimeoutException("Diagnostic test deadline exceeded");
+ var result=report.GetAwaiter().GetResult();
+ if(!result.Contains("/ws/id   HTTP 101   OK")||!result.Contains("/ws/relay   HTTP 101   OK"))throw new Exception(result);
+ Console.WriteLine("Standalone diagnostic passed");
  }catch(Exception e){Console.WriteLine(e.GetBaseException().Message);Environment.Exit(1);}
  }
  }
@@ -58,8 +95,12 @@ class Verify {
         }
         foreach(Control c in form.Controls) {
             if(c.Name=="close" && closing || c.Name=="more" && !error)continue;
+            // Use the same hinting as CopyText. Grid fitting can select embedded bitmaps
+            // with different advance widths on small PT Sans text.
+            g.TextRenderingHint=c.Font.Name=="PT Sans" ? System.Drawing.Text.TextRenderingHint.AntiAlias :
+                                                        System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             int width=c.Width;
-            if(c.Name=="theme"||c.Name=="install"||c.Name=="test") width-=(int)Math.Round(24*scale);
+            if(c.Name=="theme"||c.Name=="install"||c.Name=="test") width-=(int)Math.Round((c.Name=="test"?34:24)*scale);
             using(var format=new StringFormat()) {
                 if(c is Button) format.FormatFlags=StringFormatFlags.NoWrap;
                 var size=g.MeasureString(c.Text,c.Font,new SizeF(width,2000),format);
@@ -82,8 +123,14 @@ class Verify {
  }
 
  static void TestScreens(Type t) {
-    foreach(float scale in new[]{1f,1.25f,1.5f,2f,.85f}) {
-        using(var form=(Form)Activator.CreateInstance(t,Instance,null,new object[]{scale},null)) {
+    foreach(string scenario in new[]{"Win10x64","Win10x86","Win7"}) {
+      bool legacy=scenario=="Win7";
+      bool x86=scenario!="Win10x64";
+      foreach(float scale in new[]{1f,1.25f,1.5f,2f,.85f,.75f}) {
+        using(var form=(Form)Activator.CreateInstance(t,Instance,null,new object[]{scale,legacy,x86},null)) {
+            if(((Label)t.GetField("title",Instance).GetValue(form)).Font.Name!="Russo One" ||
+               ((Label)t.GetField("description",Instance).GetValue(form)).Font.Name!="PT Sans")
+                throw new Exception("Embedded typefaces did not load");
             Action<string,object> set=(name,val)=>t.GetField(name,Instance).SetValue(form,val);
             Action<int> step=n=>t.GetMethod("Step",Instance).Invoke(form,new object[]{n});
             Action<string> click=name=>typeof(Button).GetMethod("OnClick",Instance).Invoke(form.Controls[name],new object[]{EventArgs.Empty});
@@ -93,15 +140,20 @@ class Verify {
                 click("lang"+i);
                 string code=new[]{"en","de","ru"}[i];
                 if(!t.GetMethod("LanguageConfig",Static).Invoke(null,null).ToString().Contains("'"+code+"'"))throw new Exception("Language error");
-                if(code=="de" && ((Label)t.GetField("notice",Instance).GetValue(form)).Text!="Es wird auf IPV6 & GitHub zugegriffen.")throw new Exception("German notice mismatch");
-                CheckLayout(form,i==0?"Preview":"Preview-"+code,scale,scale==1);
+                if(code=="de" && !legacy && ((Label)t.GetField("notice",Instance).GetValue(form)).Text!="Es wird auf IPV6 & GitHub zugegriffen.")throw new Exception("German notice mismatch");
+                CheckLayout(form,(legacy?"Win7-":x86?"Win10x86-":"")+(i==0?"Preview":"Preview-"+code),scale,scale==1 && (!x86||i==1));
                 click("theme");
-                CheckLayout(form,"Light-"+code,scale,scale==1);
+                CheckLayout(form,"Light-"+code,scale,scale==1 && !x86);
                 click("theme");
-                bool publish=scale==1&&i==1;
+                bool publish=scale==1&&i==1&&!x86;
+                Func<string,int,bool> row=(method,index)=>(bool)t.GetMethod(method,Instance).Invoke(form,new object[]{index});
                 set("serverOk",true);step(-1);CheckLayout(form,"Connected",scale,publish);
+                if(!row("IsCompleteRow",0)||row("IsCompleteRow",1)||row("IsCompleteRow",2))
+                    throw new Exception("Test-only pass may check off only the connection row");
                 set("serverOk",false);set("busy",true); set("testing",true);step(-1);
                 CheckLayout(form,"Testing",scale,false);
+                if(!row("IsActiveRow",0)||row("IsCompleteRow",0)||row("IsActiveRow",1))
+                    throw new Exception("Testing spinner belongs on the connection row");
                 set("testing",false);
                 for(int n=0;n<6;n++) {
                     set("serverOk",n>=1);
@@ -122,7 +174,8 @@ class Verify {
             }
         }
     }
+    }
     if(failures!=0) throw new Exception("Layout failures "+failures);
-    Console.WriteLine("Verified three languages, five scales, both themes, progress, errors and completion");
+    Console.WriteLine("Verified Win7 and Win10 x86/x64 layouts, three languages, six scales, both themes, progress, errors and completion");
  }
 }
