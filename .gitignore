@@ -1,0 +1,5 @@
+client.msi
+dist/
+*.exe
+*.user
+.vs/
