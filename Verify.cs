@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -26,14 +26,11 @@ class Verify {
  try{t.GetMethod("Verify",flags).Invoke(null,new object[]{new MemoryStream(new byte[16])});throw new Exception("Accepted damaged package");}
  catch(TargetInvocationException ex){if(!ex.InnerException.Message.Contains("Damaged"))throw;Console.WriteLine("Corruption correctly rejected");}
  Application.EnableVisualStyles();
- using(var form=(Form)Activator.CreateInstance(t))using(var b=new Bitmap(form.ClientSize.Width,form.ClientSize.Height)){
- for(int i=0;i<3;i++){foreach(Control ctrl in form.Controls)if(ctrl is Panel)typeof(Button).GetMethod("OnClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(ctrl.Controls[i],new object[]{EventArgs.Empty});
- var code=new[]{"en","de","ru"}[i];
- if(!t.GetMethod("LanguageConfig",flags).Invoke(null,null).ToString().Contains("'"+code+"'"))throw new Exception("Language error");
- form.CreateControl();using(var g=Graphics.FromImage(b)){g.Clear(form.BackColor);foreach(Control c in form.Controls){if(c is Panel){foreach(Control btn in c.Controls)using(var thumb=new Bitmap(btn.Width,btn.Height)){btn.DrawToBitmap(thumb,btn.ClientRectangle);g.DrawImageUnscaled(thumb,c.Left+btn.Left,c.Top+btn.Top);}continue;}using(var part=new Bitmap(c.Width,c.Height)){c.DrawToBitmap(part,c.ClientRectangle);g.DrawImageUnscaled(part,c.Location);}}}
- b.Save(i==0?"Preview.png":"Preview-"+code+".png",System.Drawing.Imaging.ImageFormat.Png);}}
- if(args.Length>0){
+ TestScreens(t);
+ if(Array.IndexOf(args,"--online")>=0){
  try{
+ ((Task)t.GetMethod("Probe").Invoke(null,null)).GetAwaiter().GetResult();
+ Console.WriteLine("Both secure WebSocket handshakes passed");
  var release=t.GetMethod("Latest",flags).Invoke(null,null);
  Console.WriteLine(release.GetType().GetProperty("name").GetValue(release,null));
  string tmp=Path.GetFullPath(Guid.NewGuid().ToString("N")+".msi");
@@ -42,7 +39,89 @@ class Verify {
  Console.WriteLine("Live release and signature passed");
  }catch(Exception e){Console.WriteLine(e.GetBaseException().Message);Environment.Exit(1);}
  }
- }}
+ }
+ const BindingFlags Instance = BindingFlags.Instance|BindingFlags.NonPublic;
+ const BindingFlags Static = BindingFlags.Static|BindingFlags.NonPublic;
+ static int failures;
+ static void CheckLayout(Form form, string name, float scale, bool save) {
+    var type = form.GetType();
+    bool closing=(bool)type.GetField("finished",Instance).GetValue(form)||
+                 (bool)type.GetField("blocked",Instance).GetValue(form);
+    bool error=(bool)type.GetProperty("HasError",Instance).GetValue(form,null);
+    using(var bitmap = new Bitmap(save?form.ClientSize.Width:2,save?form.ClientSize.Height:2,
+                                  System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+    using(var g=Graphics.FromImage(bitmap)) {
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        if(save) {
+            g.Clear(form.BackColor);
+            type.GetMethod("OnPaintBackground",Instance).Invoke(form,new object[]{new PaintEventArgs(g,form.ClientRectangle)});
+        }
+        foreach(Control c in form.Controls) {
+            if(c.Name=="close" && closing || c.Name=="more" && !error)continue;
+            int width=c.Width;
+            if(c.Name=="theme"||c.Name=="install"||c.Name=="test") width-=(int)Math.Round(24*scale);
+            using(var format=new StringFormat()) {
+                if(c is Button) format.FormatFlags=StringFormatFlags.NoWrap;
+                var size=g.MeasureString(c.Text,c.Font,new SizeF(width,2000),format);
+                if(size.Height>c.Height+1 || c is Button && g.MeasureString(c.Text,c.Font).Width>width+1 ||
+                   !form.ClientRectangle.Contains(c.Bounds)) {
+                    Console.WriteLine("Layout mismatch {0} x{1} {2} {3} [{4}x{5}]",name,scale,c.Text,size,width,c.Height);
+                    failures++;
+                }
+            }
+            if(save) {
+                var old=g.Save();
+                g.TranslateTransform(c.Left,c.Top);
+                g.SetClip(c.ClientRectangle);
+                c.GetType().GetMethod("OnPaint",Instance).Invoke(c,new object[]{new PaintEventArgs(g,c.ClientRectangle)});
+                g.Restore(old);
+            }
+        }
+        if(save)bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
+    }
+ }
 
-
-
+ static void TestScreens(Type t) {
+    foreach(float scale in new[]{1f,1.25f,1.5f,2f,.85f}) {
+        using(var form=(Form)Activator.CreateInstance(t,Instance,null,new object[]{scale},null)) {
+            Action<string,object> set=(name,val)=>t.GetField(name,Instance).SetValue(form,val);
+            Action<int> step=n=>t.GetMethod("Step",Instance).Invoke(form,new object[]{n});
+            Action<string> click=name=>typeof(Button).GetMethod("OnClick",Instance).Invoke(form.Controls[name],new object[]{EventArgs.Empty});
+            for(int i=0;i<3;i++) {
+                set("finished",false);set("blocked",false);set("serverOk",false);set("failure",null);
+                step(-1);
+                click("lang"+i);
+                string code=new[]{"en","de","ru"}[i];
+                if(!t.GetMethod("LanguageConfig",Static).Invoke(null,null).ToString().Contains("'"+code+"'"))throw new Exception("Language error");
+                CheckLayout(form,i==0?"Preview":"Preview-"+code,scale,scale==1);
+                click("theme");
+                CheckLayout(form,"Light-"+code,scale,scale==1);
+                click("theme");
+                bool publish=scale==1&&i==1;
+                set("serverOk",true);step(-1);CheckLayout(form,"Connected",scale,publish);
+                set("serverOk",false);set("busy",true); set("testing",true);step(-1);
+                CheckLayout(form,"Testing",scale,false);
+                set("testing",false);
+                for(int n=0;n<6;n++) {
+                    set("serverOk",n>=1);
+                    set("busy",true);set("blocked",false);set("failure",null);step(n);
+                    if((int)t.GetProperty("CurrentRow",Instance).GetValue(form,null)!=new[]{0,1,1,1,2,2}[n])throw new Exception("Step mismatch");
+                    if(form.Controls["install"].Enabled||form.Controls["test"].Enabled)throw new Exception("Unexpected action");
+                    CheckLayout(form,"Progress",scale,publish&&n==3);
+                    set("failure",new Exception("Simulated failure"));set("blocked",n>=4);set("busy",false);step(n);
+                    CheckLayout(form,"Error",scale,publish&&n==0);
+                }
+                set("blocked",true);set("serverOk",false);
+                set("failure",Activator.CreateInstance(t.GetNestedType("ExistingClientException",BindingFlags.NonPublic)));
+                step(-1);
+                CheckLayout(form,"Existing",scale,publish);
+                set("blocked",false);set("failure",null);set("finished",true);set("serverOk",true);step(6);
+                if(form.CancelButton!=form.Controls["install"])throw new Exception("No Close action on Escape");
+                CheckLayout(form,"Complete",scale,publish);
+            }
+        }
+    }
+    if(failures!=0) throw new Exception("Layout failures "+failures);
+    Console.WriteLine("Verified three languages, five scales, both themes, progress, errors and completion");
+ }
+}

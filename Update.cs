@@ -18,7 +18,7 @@ partial class Setup {
  }
  static WebClient Client(){
  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
- var c=new WebClient();c.Headers["User-Agent"]="StarkRemote-Setup/2.0";return c;
+ var c=new WebClient();c.Headers["User-Agent"]="StarkRemote-Setup/2.1";return c;
  }
  static Asset Latest(){using(var c=Client())return SelectAsset(c.DownloadString(Api));}
  static void Signature(string path){
@@ -48,4 +48,3 @@ partial class Setup {
  using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(LanguageConfig());
  }
 }
-
